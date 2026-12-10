@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stevemcghee/go-to-production/internal/app"
+	"github.com/stevemcghee/go-to-production/internal/connectivity"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -89,14 +91,21 @@ func main() {
 	fs := http.FileServer(http.Dir("./static"))
 	mux.Handle("/static/", http.StripPrefix("/static/", fs))
 
-
-
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 		slog.Info("PORT environment variable not set, defaulting to 8080")
 	} else {
 		slog.Info("PORT environment variable set", "port", port)
+	}
+
+	// Start periodic multi-layer connectivity prober writing JSONL logs to local disk
+	connCfg := connectivity.ConfigFromEnv(projectID, port, secretName, app.DB, app.DBRead)
+	connRunner, err := connectivity.Start(context.Background(), connCfg)
+	if err != nil {
+		slog.Warn("Failed to start connectivity prober", "error", err)
+	} else if connRunner != nil {
+		defer connRunner.Stop()
 	}
 
 	slog.Info("Server starting", "port", port)

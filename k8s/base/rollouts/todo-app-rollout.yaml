@@ -17,12 +17,21 @@ spec:
         app: todo-app-go
     spec:
       serviceAccountName: todo-app-sa
+      volumes:
+      - name: connectivity-logs
+        emptyDir:
+          sizeLimit: 64Mi
       containers:
       - name: todo-app-go
         image: todo-app-go
         env:
         - name: PROJECT_ID
           value: "irtco-sandbox"
+        - name: CONNECTIVITY_LOG_PATH
+          value: "/var/log/connectivity/connectivity.jsonl"
+        volumeMounts:
+        - name: connectivity-logs
+          mountPath: /var/log/connectivity
         resources:
           requests:
             cpu: "100m"
